@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1280, initial-scale=1.0, user-scalable=yes" />
+  <title>ДЕПАЙ! ДЕПАЙ! — Симулятор апгрейда и кейсов CS2</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-main: #0b0d14;
+      --bg-card: #151824;
+      --bg-inner: #0e111a;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-width: 1280px;
+      width: 100%;
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-main);
+      color: #f3f4f6;
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(139, 92, 246, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(245, 158, 11, 0.07) 0%, transparent 40%),
+        radial-gradient(circle at 50% 85%, rgba(16, 185, 129, 0.06) 0%, transparent 45%);
+      min-height: 100vh;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Fixed 3-Column Desktop Arena (PC + Phone Desktop View) */
+    .upgrade-top-grid {
+      display: grid;
+      grid-template-columns: 1fr 380px 1fr;
+      gap: 20px;
+      width: 100%;
+      align-items: stretch;
+    }
+
+    .upgrade-bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      width: 100%;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0d14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #282d42;
+      border-radius: 999px;
+    }
+
+    /* Rarity Palettes */
+    .rarity-consumer   { --r-color: #b0c3d9; --r-bg: rgba(176, 195, 217, 0.14); }
+    .rarity-industrial { --r-color: #5e98d9; --r-bg: rgba(94, 152, 217, 0.16); }
+    .rarity-milspec    { --r-color: #4b69ff; --r-bg: rgba(75, 105, 255, 0.18); }
+    .rarity-restricted { --r-color: #8847ff; --r-bg: rgba(136, 71, 255, 0.18); }
+    .rarity-classified { --r-color: #d32ce6; --r-bg: rgba(211, 44, 230, 0.18); }
+    .rarity-covert     { --r-color: #eb4b4b; --r-bg: rgba(235, 75, 75, 0.20); }
+    .rarity-gold       { --r-color: #ffd700; --r-bg: rgba(255, 215, 0, 0.24); }
+
+    .skin-card {
+      background: linear-gradient(180deg, #191d2d 0%, #121522 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-bottom: 3px solid var(--r-color);
+      position: relative;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+    .skin-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, var(--r-bg), transparent 72%);
+      pointer-events: none;
+      border-radius: inherit;
+    }
+    .skin-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--r-color);
+      box-shadow: 0 8px 22px -6px var(--r-bg);
+    }
+    .skin-card.selected {
+      border-color: var(--r-color);
+      box-shadow: 0 0 0 2px var(--r-color), 0 10px 26px -4px var(--r-bg);
+      background: linear-gradient(180deg, #22283e 0%, #161b2c 100%);
+    }
+
+    /* Live Drop Animation */
+    @keyframes slideInDrop {
+      0% { opacity: 0; transform: translateX(-18px) scale(0.95); }
+      100% { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    .live-drop-item {
+      animation: slideInDrop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Wheel Stage */
+    .wheel-stage {
+      position: relative;
+      width: 300px;
+      height: 300px;
+      margin: 8px auto;
+      flex-shrink: 0;
+      transition: filter 0.3s ease;
+    }
+    .wheel-stage.win-flash {
+      filter: drop-shadow(0 0 32px rgba(34, 197, 94, 0.75));
+    }
+    .wheel-stage.lose-flash {
+      filter: drop-shadow(0 0 32px rgba(239, 68, 68, 0.7));
+    }
+    .wheel-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      text-align: center;
+      padding: 0 42px;
+      z-index: 5;
+    }
+
+    /* Primary Bet Button */
+    .bet-cta-btn {
+      position: relative;
+      z-index: 20;
+      pointer-events: auto;
+      width: 100%;
+      height: 54px;
+      border-radius: 14px;
+      font-weight: 900;
+      font-size: 15px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 45%, #ea580c 100%);
+      color: #090b10;
+      border: none;
+      box-shadow: 0 8px 24px -4px rgba(245, 158, 11, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+      cursor: pointer;
+    }
+    .bet-cta-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+      box-shadow: 0 10px 28px -2px rgba(245, 158, 11, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+    .bet-cta-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+    .bet-cta-btn:disabled {
+      background: linear-gradient(135deg, #272c3f 0%, #1e2232 100%);
+      color: #94a3b8;
+      box-shadow: none;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: not-allowed;
+    }
+
+    /* Modals — Strictly non-blocking when hidden */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.82);
+      backdrop-filter: blur(4px);
+      display: none;
+      pointer-events: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.active {
+      display: flex;
+      pointer-events: auto;
+    }
+
+    /* Case Roulette Strip */
+    .roulette-viewport {
+      position: relative;
+      overflow: hidden;
+      mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
+    }
+    .roulette-track {
+      display: flex;
+      will-change: transform;
+    }
+
+    /* Range Input */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+      height: 26px;
+      pointer-events: auto;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #23283d;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #f59e0b;
+      border: 3px solid #0b0d14;
+      margin-top: -7px;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.7);
+    }
+
+    button {
+      cursor: pointer;
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen select-none">
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-40 bg-[#0b0d14]/95 backdrop-blur-md border-b border-white/10 w-full">
+    <div class="max-w-[1400px] mx-auto px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Brand Logo & Navigation -->
+      <div class="flex items-center gap-6">
+        <button type="button" onclick="switchTab('upgrade')" class="flex items-center gap-2.5 text-left">
+          <div class="w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 p-0.5 shadow-lg shadow-orange-500/25">
+            <div class="w-full h-full bg-[#121520] rounded-[10px] flex items-center justify-center">
+              <svg class="w-6 h-6 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+              </svg>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-black text-xl tracking-tight bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400 bg-clip-text text-transparent">
+                ДЕПАЙ! ДЕПАЙ!
+              </span>
+              <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                FREE CS2 SIM
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400">100% бесплатно • Виртуальная валюта для фана</p>
+          </div>
+        </button>
+
+        <!-- Main Desktop Navigation -->
+        <nav class="flex items-center gap-1.5 bg-[#141824] p-1 rounded-xl border border-white/5">
+          <button type="button" data-tab="upgrade" onclick="switchTab('upgrade')" class="nav-btn px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            Апгрейд
+          </button>
+          <button type="button" data-tab="cases" onclick="switchTab('cases')" class="nav-btn px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all text-slate-400 hover:text-white">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            Кейсы
+          </button>
+          <button type="button" data-tab="contracts" onclick="switchTab('contracts')" class="nav-btn px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all text-slate-400 hover:text-white">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Контракты
+          </button>
+          <button type="button" data-tab="inventory" onclick="switchTab('inventory')" class="nav-btn px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all text-slate-400 hover:text-white">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+            Инвентарь
+            <span id="nav-inv-count" class="px-1.5 py-0.2 rounded-md bg-white/10 text-xs font-mono-num text-slate-200">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Right Controls: Sound, Balance & Free Refill -->
+      <div class="flex items-center gap-3">
+        <button type="button" id="sound-toggle" onclick="toggleSound()" title="Звуковые эффекты" class="w-10 h-10 rounded-xl bg-[#151824] hover:bg-[#1f2436] border border-white/10 flex items-center justify-center text-slate-300 transition-colors">
+          <svg id="sound-icon-on" class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="sound-icon-off" class="w-5 h-5 text-slate-500 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+
+        <!-- Balance Display -->
+        <div class="flex items-center bg-[#151824] border border-amber-500/25 rounded-xl p-1 pl-3.5 gap-3">
+          <div class="flex flex-col">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold leading-none">Баланс (Фан)</span>
+            <div class="flex items-center gap-1 mt-0.5">
+              <span id="user-balance" class="font-mono-num font-extrabold text-base text-amber-400">5 000</span>
+              <span class="text-xs font-bold text-amber-500/80">DC</span>
+            </div>
+          </div>
+          <button type="button" onclick="claimFreeCoins()" class="px-3.5 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-95 text-slate-950 font-extrabold text-sm transition-all shadow-lg shadow-emerald-500/20 whitespace-nowrap">
+            +2 500 DC
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIVE DROP RIBBON -->
+    <div class="bg-[#080a0f] border-t border-white/5 py-1.5 px-6 overflow-hidden w-full">
+      <div class="max-w-[1400px] mx-auto flex items-center gap-3">
+        <div class="flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/25">
+          <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-rose-400">Live Дроп</span>
+        </div>
+        <div id="live-drop-feed" class="flex items-center gap-2.5 overflow-hidden flex-1">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- TOAST NOTIFICATION AREA -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-[1400px] w-full mx-auto px-6 py-6 space-y-6">
+
+    <!-- ==================== TAB 1: UPGRADER ==================== -->
+    <section id="tab-upgrade" class="space-y-6 w-full">
+
+      <!-- TOP 3-COLUMN ARENA -->
+      <div class="upgrade-top-grid">
+
+        <!-- COLUMN 1: YOUR BET (ITEMS + BALANCE) -->
+        <div class="bg-[#151824] border border-white/10 rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Ваша ставка</span>
+                <h2 class="text-lg font-extrabold text-white">Предметы или Баланс</h2>
+              </div>
+              <button type="button" onclick="clearUpgradeLeft()" class="text-xs font-semibold text-slate-300 hover:text-rose-400 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-rose-500/10 border border-white/5 transition-colors">
+                Очистить
+              </button>
+            </div>
+
+            <!-- Selected Left Items Box -->
+            <div id="upgrade-left-slot" class="min-h-[175px] rounded-xl bg-[#0e111a] border border-dashed border-white/15 p-3 flex flex-col items-center justify-center text-center transition-all">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Balance Bet Slider -->
+          <div class="mt-4 pt-4 border-t border-white/10 space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-400">Добавить с баланса:</span>
+              <span class="font-mono-num font-bold text-amber-400"><span id="balance-bet-display">0</span> DC</span>
+            </div>
+            <input id="balance-bet-slider" type="range" min="0" max="5000" step="10" value="0" oninput="onBalanceSliderChange(this.value)" class="w-full" />
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" onclick="setBalancePercent(0)" class="py-2 rounded-lg bg-[#1e2336] hover:bg-[#2a3047] text-xs font-bold text-slate-300 transition-colors">0%</button>
+              <button type="button" onclick="setBalancePercent(0.25)" class="py-2 rounded-lg bg-[#1e2336] hover:bg-[#2a3047] text-xs font-bold text-slate-300 transition-colors">25%</button>
+              <button type="button" onclick="setBalancePercent(0.5)" class="py-2 rounded-lg bg-[#1e2336] hover:bg-[#2a3047] text-xs font-bold text-slate-300 transition-colors">50%</button>
+              <button type="button" onclick="autoMatchBalance()" class="py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-bold text-amber-300 transition-colors">Под 50%</button>
+            </div>
+            <div class="flex items-center justify-between bg-[#0e111a] px-3.5 py-2.5 rounded-xl border border-white/5">
+              <span class="text-xs text-slate-400 font-medium">Итоговая ставка:</span>
+              <span class="font-mono-num font-extrabold text-base text-white"><span id="total-bet-value">0</span> DC</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLUMN 2: UPGRADE WHEEL -->
+        <div class="bg-[#151824] border border-white/10 rounded-2xl p-5 flex flex-col items-center justify-between">
+          <!-- Top Controls Row -->
+          <div class="w-full flex items-center justify-between gap-2">
+            <button type="button" id="btn-flip-side" onclick="flipWheelSide()" class="px-3 py-2 rounded-xl bg-[#1e2336] hover:bg-[#293047] border border-white/10 text-xs font-bold text-slate-200 flex items-center gap-1.5 transition-all">
+              <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+              <span>Сектор: <b id="wheel-side-label" class="text-emerald-400">Верх</b></span>
+            </button>
+
+            <label class="flex items-center gap-2 cursor-pointer px-3 py-2 rounded-xl bg-[#1e2336] border border-white/10 text-xs font-bold text-slate-300">
+              <input id="fast-upgrade-checkbox" type="checkbox" class="accent-amber-500 w-4 h-4 rounded cursor-pointer" />
+              <span>Быстро</span>
+            </label>
+          </div>
+
+          <!-- 300x300 Crisp HiDPI Wheel Container -->
+          <div id="wheel-wrapper" class="wheel-stage">
+            <canvas id="upgrade-wheel-canvas" class="w-full h-full block"></canvas>
+
+            <!-- Center Readout (pointer-events: none so it never blocks clicks) -->
+            <div class="wheel-center">
+              <span id="upgrade-status-badge" class="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 mb-0.5">
+                ШАНС АПГРЕЙДА
+              </span>
+              <div id="upgrade-chance-text" class="font-mono-num font-black text-4xl text-white tracking-tight leading-none my-1">
+                0.00%
+              </div>
+              <div class="mt-1 px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono-num font-bold text-amber-400">
+                Коэф: <span id="upgrade-mult-text">x0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Legend & Primary Bet Button -->
+          <div class="w-full space-y-2.5 mt-1">
+            <div class="flex items-center justify-center gap-5 text-xs font-semibold text-slate-400">
+              <span class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block shadow-[0_0_8px_#22c55e]"></span>
+                Зелёный — Выигрыш
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full bg-[#080a0f] border border-white/30 inline-block"></span>
+                Чёрный — Проигрыш
+              </span>
+            </div>
+
+            <button type="button" id="btn-upgrade" onclick="startUpgrade()" disabled class="bet-cta-btn">
+              СДЕЛАТЬ СТАВКУ
+            </button>
+          </div>
+        </div>
+
+        <!-- COLUMN 3: DESIRED SKIN -->
+        <div class="bg-[#151824] border border-white/10 rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Цель апгрейда</span>
+                <h2 class="text-lg font-extrabold text-white">Желаемый скин</h2>
+              </div>
+              <button type="button" onclick="clearUpgradeRight()" class="text-xs font-semibold text-slate-300 hover:text-rose-400 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-rose-500/10 border border-white/5 transition-colors">
+                Сбросить
+              </button>
+            </div>
+
+            <!-- Selected Target Skin Box -->
+            <div id="upgrade-right-slot" class="min-h-[175px] rounded-xl bg-[#0e111a] border border-dashed border-white/15 p-3 flex flex-col items-center justify-center text-center transition-all">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Quick Multiplier Buttons -->
+          <div class="mt-4 pt-4 border-t border-white/10 space-y-2.5">
+            <span class="text-xs font-semibold text-slate-400 block">Быстрый подбор цели по множителю:</span>
+            <div class="grid grid-cols-5 gap-1.5">
+              <button type="button" onclick="pickTargetByMultiplier(1.5)" class="py-2 rounded-lg bg-[#1e2336] hover:bg-emerald-500/20 hover:text-emerald-300 border border-white/5 text-xs font-mono-num font-bold text-slate-300 transition-colors">x1.5</button>
+              <button type="button" onclick="pickTargetByMultiplier(2)" class="py-2 rounded-lg bg-[#1e2336] hover:bg-emerald-500/20 hover:text-emerald-300 border border-white/5 text-xs font-mono-num font-bold text-slate-300 transition-colors">x2</button>
+              <button type="button" onclick="pickTargetByMultiplier(5)" class="py-2 rounded-lg bg-[#1e2336] hover:bg-amber-500/20 hover:text-amber-300 border border-white/5 text-xs font-mono-num font-bold text-slate-300 transition-colors">x5</button>
+              <button type="button" onclick="pickTargetByMultiplier(10)" class="py-2 rounded-lg bg-[#1e2336] hover:bg-rose-500/20 hover:text-rose-300 border border-white/5 text-xs font-mono-num font-bold text-slate-300 transition-colors">x10</button>
+              <button type="button" onclick="pickTargetByMultiplier(20)" class="py-2 rounded-lg bg-[#1e2336] hover:bg-purple-500/20 hover:text-purple-300 border border-white/5 text-xs font-mono-num font-bold text-slate-300 transition-colors">x20</button>
+            </div>
+            <div class="flex items-center justify-between bg-[#0e111a] px-3.5 py-2.5 rounded-xl border border-white/5">
+              <span class="text-xs text-slate-400 font-medium">Стоимость цели:</span>
+              <span class="font-mono-num font-extrabold text-base text-emerald-400"><span id="target-skin-value">0</span> DC</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM 2-COLUMN PANELS: PLAYER INVENTORY & TARGET CATALOG -->
+      <div class="upgrade-bottom-grid">
+        <!-- Player Inventory Picker -->
+        <div class="bg-[#151824] border border-white/10 rounded-2xl p-5">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2">
+              <h3 class="font-extrabold text-base text-white">Ваш инвентарь</h3>
+              <span id="up-inv-badge" class="px-2 py-0.5 rounded-md bg-white/10 text-xs font-mono-num font-bold text-slate-300">0</span>
+            </div>
+            <button type="button" onclick="switchTab('cases')" class="px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs font-bold text-amber-400 hover:bg-amber-500/20 transition-colors">
+              + Выбить скины в кейсах
+            </button>
+          </div>
+          <div id="upgrade-inv-grid" class="grid grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Target Skins Catalog Picker -->
+        <div class="bg-[#151824] border border-white/10 rounded-2xl p-5">
+          <div class="flex items-center justify-between gap-2.5 mb-4">
+            <h3 class="font-extrabold text-base text-white">Каталог скинов для апгрейда</h3>
+            <div class="flex items-center gap-2">
+              <input id="target-search" type="text" placeholder="Поиск скина..." oninput="renderTargetCatalog()" class="bg-[#0e111a] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500/50 w-40" />
+              <select id="target-sort" onchange="renderTargetCatalog()" class="bg-[#0e111a] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 focus:outline-none">
+                <option value="asc">Цена ↑</option>
+                <option value="desc">Цена ↓</option>
+              </select>
+            </div>
+          </div>
+          <div id="upgrade-catalog-grid" class="grid grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: CASES ==================== -->
+    <section id="tab-cases" class="hidden space-y-6 w-full">
+      <!-- Case Grid View -->
+      <div id="cases-list-view">
+        <div class="flex items-center justify-between gap-2 mb-5">
+          <div>
+            <h1 class="text-2xl font-black text-white">Кейсы CS2</h1>
+            <p class="text-sm text-slate-400">Открывай бесплатные и премиальные кейсы за виртуальные Depai Coins</p>
+          </div>
+          <div class="px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs font-semibold text-amber-300">
+            Совет: выбитые скины можно сразу отправить в Апгрейд!
+          </div>
+        </div>
+
+        <div id="cases-grid" class="grid grid-cols-3 gap-4">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Case Opening Arena View -->
+      <div id="case-open-view" class="hidden space-y-6">
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" onclick="closeCaseView()" class="px-4 py-2 rounded-xl bg-[#151824] hover:bg-[#1f2436] border border-white/10 text-sm font-bold text-slate-200 flex items-center gap-2 transition-colors">
+            <span>← Назад к кейсам</span>
+          </button>
+          <div class="text-right">
+            <h2 id="active-case-title" class="text-xl font-black text-white">Название кейса</h2>
+            <span id="active-case-price-label" class="text-xs font-mono-num font-bold text-amber-400">0 DC</span>
+          </div>
+        </div>
+
+        <!-- Roulette Container -->
+        <div class="bg-[#151824] border border-white/10 rounded-2xl p-6 relative overflow-hidden">
+          <div class="roulette-viewport h-44 bg-[#090b10] rounded-xl border border-white/10 relative flex items-center">
+            <!-- Center Marker Line -->
+            <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[3px] bg-amber-400 z-20 shadow-[0_0_15px_#f59e0b] pointer-events-none">
+              <div class="w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-t-[10px] border-t-amber-400 -ml-[6.5px]"></div>
+              <div class="w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-b-[10px] border-b-amber-400 -ml-[6.5px] absolute bottom-0"></div>
+            </div>
+
+            <!-- Scrolling Track -->
+            <div id="case-roulette-track" class="roulette-track items-center gap-3 px-4">
+              <!-- Populated before spin -->
+            </div>
+          </div>
+
+          <!-- Open Controls -->
+          <div class="mt-5 flex items-center justify-center gap-3">
+            <button type="button" id="btn-spin-case" onclick="spinActiveCase(false)" class="px-8 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-base uppercase tracking-wider shadow-lg shadow-orange-500/25 active:scale-95 transition-all">
+              Открыть кейс
+            </button>
+            <button type="button" id="btn-fast-case" onclick="spinActiveCase(true)" class="px-6 py-3.5 rounded-xl bg-[#1e2336] hover:bg-[#2a3149] border border-white/10 text-white font-bold text-sm uppercase tracking-wider active:scale-95 transition-all">
+              Быстро ⚡
+            </button>
+          </div>
+        </div>
+
+        <!-- Case Contents List -->
+        <div class="bg-[#151824] border border-white/10 rounded-2xl p-5">
+          <h3 class="font-extrabold text-base text-white mb-4">Содержимое кейса и шансы выпадения</h3>
+          <div id="active-case-contents" class="grid grid-cols-6 gap-2.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: CONTRACTS ==================== -->
+    <section id="tab-contracts" class="hidden space-y-6 w-full">
+      <div class="bg-[#151824] border border-white/10 rounded-2xl p-6">
+        <div class="flex items-center justify-between gap-4 mb-5">
+          <div>
+            <h1 class="text-2xl font-black text-white">Контракты обмена</h1>
+            <p class="text-sm text-slate-400 mt-1">Поместите от 3 до 10 скинов из инвентаря, чтобы скрафтить один случайный скин стоимостью от 50% до 250% от суммы!</p>
+          </div>
+          <div class="flex items-center gap-4 bg-[#0e111a] px-4 py-3 rounded-xl border border-white/10">
+            <div>
+              <div class="text-xs text-slate-400">Сложено скинов: <b id="contract-count" class="text-white">0 / 10</b></div>
+              <div class="text-sm text-amber-400 font-mono-num font-bold">Сумма: <span id="contract-sum">0</span> DC</div>
+            </div>
+            <button type="button" id="btn-sign-contract" onclick="executeContract()" disabled class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white font-extrabold text-xs uppercase tracking-wider disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 transition-all">
+              Подписать контракт
+            </button>
+          </div>
+        </div>
+
+        <!-- Contract Slots -->
+        <div id="contract-slots-grid" class="grid grid-cols-5 gap-2.5 mb-6">
+          <!-- 10 slots rendered by JS -->
+        </div>
+
+        <h3 class="font-bold text-sm text-slate-300 mb-3">Доступные скины из вашего инвентаря:</h3>
+        <div id="contract-inv-grid" class="grid grid-cols-6 gap-2.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: INVENTORY ==================== -->
+    <section id="tab-inventory" class="hidden space-y-5 w-full">
+      <div class="bg-[#151824] border border-white/10 rounded-2xl p-6">
+        <div class="flex items-center justify-between gap-4 mb-6 pb-4 border-b border-white/10">
+          <div>
+            <h1 class="text-2xl font-black text-white">Ваш инвентарь</h1>
+            <p class="text-sm text-slate-400 mt-0.5">
+              Всего предметов: <span id="inv-total-items" class="text-white font-bold">0</span> •
+              Стоимость: <span id="inv-total-value" class="font-mono-num font-bold text-amber-400">0 DC</span>
+            </p>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="sellAllInventory()" class="px-4 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 font-bold text-sm transition-colors">
+              Продать всё за DC
+            </button>
+            <button type="button" onclick="resetFullProgress()" class="px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-400 font-bold text-sm transition-colors">
+              Сбросить прогресс
+            </button>
+          </div>
+        </div>
+
+        <div id="full-inventory-grid" class="grid grid-cols-6 gap-3">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- CASE / CONTRACT WIN MODAL (pointer-events: none until .active is added) -->
+  <div id="win-modal" class="modal-backdrop">
+    <div id="win-modal-card" class="bg-[#151824] border border-white/15 rounded-2xl max-w-md w-full p-6 text-center relative shadow-2xl">
+      <span class="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30 mb-3">
+        Ваш выигрыш!
+      </span>
+      <h3 id="win-modal-name" class="text-xl font-black text-white mb-1">AWP | Dragon Lore</h3>
+      <p id="win-modal-rarity" class="text-xs font-bold uppercase tracking-wider text-rose-400 mb-4">Тайное</p>
+
+      <div id="win-modal-art" class="w-52 h-32 mx-auto my-2 flex items-center justify-center rounded-xl bg-[#0e111a] border border-white/10 p-3">
+        <!-- SVG injected here -->
+      </div>
+
+      <div class="font-mono-num font-black text-2xl text-amber-400 my-4">
+        <span id="win-modal-price">12 500</span> DC
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mt-4">
+        <button type="button" onclick="closeWinModal('keep')" class="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs uppercase tracking-wider transition-colors">
+          В инвентарь
+        </button>
+        <button type="button" onclick="closeWinModal('sell')" class="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs uppercase tracking-wider transition-colors">
+          Продать
+        </button>
+        <button type="button" onclick="closeWinModal('upgrade')" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-slate-950 font-extrabold text-xs uppercase tracking-wider transition-colors">
+          В Апгрейд →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-white/5 py-4 px-6 text-center text-xs text-slate-500 mt-8">
+    <p><strong class="text-slate-400">ДЕПАЙ! ДЕПАЙ!</strong> — бесплатный развлекательный симулятор открытия кейсов и апгрейдов CS2. Все скины и монеты (DC) являются виртуальными и не имеют реальной денежной стоимости.</p>
+  </footer>
+
+  <script>
+    /* ==========================================================================
+       1. SOUND ENGINE (Web Audio API)
+       ========================================================================== */
+    const SoundFX = {
+      enabled: true,
+      ctx: null,
+      init() {
+        try {
+          if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) this.ctx = new AudioContext();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        } catch (e) {}
+      },
+      playTick(pitch = 600) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(pitch, this.ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(140, this.ctx.currentTime + 0.045);
+          gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.045);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + 0.05);
+        } catch (e) {}
+      },
+      playClick() {
+        this.playTick(520);
+      },
+      playWin() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const notes = [523.25, 659.25, 783.99, 1046.50];
+          notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            const start = this.ctx.currentTime + i * 0.09;
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.16, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.36);
+          });
+        } catch (e) {}
+      },
+      playLose() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const notes = [310, 240, 175];
+          notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            const start = this.ctx.currentTime + i * 0.12;
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.09, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.26);
+          });
+        } catch (e) {}
+      }
+    };
+
+    function toggleSound() {
+      SoundFX.enabled = !SoundFX.enabled;
+      document.getElementById('sound-icon-on').classList.toggle('hidden', !SoundFX.enabled);
+      document.getElementById('sound-icon-off').classList.toggle('hidden', SoundFX.enabled);
+      if (SoundFX.enabled) SoundFX.playClick();
+    }
+
+    /* ==========================================================================
+       2. CS2 SKINS DATABASE & PROCEDURAL SVG GENERATOR
+       ========================================================================== */
+    const RARITIES = {
+      consumer:   { name: 'Ширпотреб',      color: '#b0c3d9', cls: 'rarity-consumer' },
+      industrial: { name: 'Промышленное',   color: '#5e98d9', cls: 'rarity-industrial' },
+      milspec:    { name: 'Армейское',      color: '#4b69ff', cls: 'rarity-milspec' },
+      restricted: { name: 'Запрещенное',    color: '#8847ff', cls: 'rarity-restricted' },
+      classified: { name: 'Засекреченное',  color: '#d32ce6', cls: 'rarity-classified' },
+      covert:     { name: 'Тайное',         color: '#eb4b4b', cls: 'rarity-covert' },
+      gold:       { name: 'Ножи / Перчатки',color: '#ffd700', cls: 'rarity-gold' }
+    };
+
+    const SKINS_DB = [
+      { id: 'p250_sand',      weapon: 'P250',                  skin: 'Песчаные дюны',     price: 45,    rarity: 'consumer',   type: 'pistol',   c1: '#c2b280', c2: '#8c7b50' },
+      { id: 'glock_bunsen',   weapon: 'Glock-18',              skin: 'Горелка Бунзена',   price: 110,   rarity: 'milspec',    type: 'pistol',   c1: '#2563eb', c2: '#38bdf8' },
+      { id: 'ak_safari',      weapon: 'AK-47',                 skin: 'Африканская сетка', price: 160,   rarity: 'industrial', type: 'rifle',    c1: '#78716c', c2: '#44403c' },
+      { id: 'usp_ticket',     weapon: 'USP-S',                 skin: 'Билет в ад',        price: 240,   rarity: 'restricted', type: 'pistol',   c1: '#ef4444', c2: '#1f2937' },
+      { id: 'm4a1_nitro',     weapon: 'M4A1-S',                skin: 'Нитро',             price: 390,   rarity: 'restricted', type: 'rifle',    c1: '#18181b', c2: '#f97316' },
+      { id: 'deagle_consp',   weapon: 'Desert Eagle',          skin: 'Заговор',           price: 480,   rarity: 'classified', type: 'pistol',   c1: '#1e293b', c2: '#f59e0b' },
+      { id: 'awp_atheris',    weapon: 'AWP',                   skin: 'Древесная гадюка',  price: 720,   rarity: 'restricted', type: 'sniper',   c1: '#064e3b', c2: '#10b981' },
+      { id: 'ak_redline',     weapon: 'AK-47',                 skin: 'Красная линия',     price: 1250,  rarity: 'classified', type: 'rifle',    c1: '#111827', c2: '#dc2626' },
+      { id: 'm4a1_hyper',     weapon: 'M4A1-S',                skin: 'Гиперзверь',        price: 2100,  rarity: 'covert',     type: 'rifle',    c1: '#7c3aed', c2: '#ec4899' },
+      { id: 'deagle_blaze',   weapon: 'Desert Eagle',          skin: 'Пламя',             price: 3400,  rarity: 'restricted', type: 'pistol',   c1: '#f59e0b', c2: '#dc2626' },
+      { id: 'awp_asiimov',    weapon: 'AWP',                   skin: 'Азимов',            price: 4900,  rarity: 'covert',     type: 'sniper',   c1: '#f8fafc', c2: '#f97316' },
+      { id: 'ak_vulcan',      weapon: 'AK-47',                 skin: 'Вулкан',            price: 6800,  rarity: 'covert',     type: 'rifle',    c1: '#0f172a', c2: '#38bdf8' },
+      { id: 'knife_gut',      weapon: '★ Нож с лезвием-крюком',skin: 'Убийство',          price: 8900,  rarity: 'gold',       type: 'knife',    c1: '#dc2626', c2: '#991b1b' },
+      { id: 'm4a4_howl',      weapon: 'M4A4',                  skin: 'Вой',               price: 11500, rarity: 'covert',     type: 'rifle',    c1: '#991b1b', c2: '#fbbf24' },
+      { id: 'knife_m9',       weapon: '★ Штык-нож M9',         skin: 'Автотроника',       price: 15800, rarity: 'gold',       type: 'knife',    c1: '#ef4444', c2: '#cbd5e1' },
+      { id: 'awp_dlore',      weapon: 'AWP',                   skin: 'История о драконе', price: 18500, rarity: 'covert',     type: 'sniper',   c1: '#d97706', c2: '#fef08a' },
+      { id: 'knife_karambit', weapon: '★ Керамбит',            skin: 'Волны (Сапфир)',    price: 26000, rarity: 'gold',       type: 'karambit', c1: '#1d4ed8', c2: '#60a5fa' },
+      { id: 'knife_butterfly',weapon: '★ Нож-бабочка',         skin: 'Градиент',          price: 34000, rarity: 'gold',       type: 'knife',    c1: '#ec4899', c2: '#f59e0b' },
+      { id: 'gloves_vice',    weapon: '★ Спортивные перчатки', skin: 'Порок',             price: 42000, rarity: 'gold',       type: 'gloves',   c1: '#ec4899', c2: '#06b6d4' }
+    ];
+
+    const CASES_DB = [
+      {
+        id: 'case_free',
+        name: 'Бомж / Старт',
+        price: 0,
+        badge: 'БЕСПЛАТНО',
+        accent: 'from-emerald-500 to-teal-600',
+        items: [
+          { skinId: 'p250_sand', weight: 52 },
+          { skinId: 'glock_bunsen', weight: 28 },
+          { skinId: 'ak_safari', weight: 14 },
+          { skinId: 'usp_ticket', weight: 5 },
+          { skinId: 'deagle_consp', weight: 1 }
+        ]
+      },
+      {
+        id: 'case_milspec',
+        name: 'Армейский Деп',
+        price: 150,
+        badge: 'ХИТ',
+        accent: 'from-blue-500 to-indigo-600',
+        items: [
+          { skinId: 'glock_bunsen', weight: 40 },
+          { skinId: 'ak_safari', weight: 30 },
+          { skinId: 'usp_ticket', weight: 18 },
+          { skinId: 'm4a1_nitro', weight: 9 },
+          { skinId: 'awp_atheris', weight: 2.5 },
+          { skinId: 'ak_redline', weight: 0.5 }
+        ]
+      },
+      {
+        id: 'case_classified',
+        name: 'Засекреченный',
+        price: 600,
+        badge: 'ТОП ШАНС',
+        accent: 'from-purple-500 to-pink-600',
+        items: [
+          { skinId: 'usp_ticket', weight: 35 },
+          { skinId: 'm4a1_nitro', weight: 28 },
+          { skinId: 'deagle_consp', weight: 18 },
+          { skinId: 'awp_atheris', weight: 11 },
+          { skinId: 'ak_redline', weight: 6 },
+          { skinId: 'm4a1_hyper', weight: 2 }
+        ]
+      },
+      {
+        id: 'case_covert',
+        name: 'Тайный Форсаж',
+        price: 2000,
+        badge: 'ЖИР',
+        accent: 'from-rose-500 to-red-700',
+        items: [
+          { skinId: 'awp_atheris', weight: 34 },
+          { skinId: 'ak_redline', weight: 28 },
+          { skinId: 'm4a1_hyper', weight: 18 },
+          { skinId: 'deagle_blaze', weight: 11 },
+          { skinId: 'awp_asiimov', weight: 6 },
+          { skinId: 'ak_vulcan', weight: 2.5 },
+          { skinId: 'm4a4_howl', weight: 0.5 }
+        ]
+      },
+      {
+        id: 'case_dragon',
+        name: 'AWP & Калаши',
+        price: 5000,
+        badge: 'ЭЛИТА',
+        accent: 'from-amber-400 to-orange-600',
+        items: [
+          { skinId: 'm4a1_hyper', weight: 32 },
+          { skinId: 'deagle_blaze', weight: 26 },
+          { skinId: 'awp_asiimov', weight: 20 },
+          { skinId: 'ak_vulcan', weight: 12 },
+          { skinId: 'm4a4_howl', weight: 6 },
+          { skinId: 'awp_dlore', weight: 3 },
+          { skinId: 'knife_karambit', weight: 1 }
+        ]
+      },
+      {
+        id: 'case_knives',
+        name: 'Ножи и Перчатки',
+        price: 12000,
+        badge: '★ GOLD',
+        accent: 'from-yellow-400 via-amber-500 to-rose-600',
+        items: [
+          { skinId: 'awp_asiimov', weight: 30 },
+          { skinId: 'ak_vulcan', weight: 24 },
+          { skinId: 'knife_gut', weight: 20 },
+          { skinId: 'knife_m9', weight: 13 },
+          { skinId: 'knife_karambit', weight: 7 },
+          { skinId: 'knife_butterfly', weight: 4 },
+          { skinId: 'gloves_vice', weight: 2 }
+        ]
+      }
+    ];
+
+    let svgCounter = 1;
+    function getSkinById(id) {
+      return SKINS_DB.find(s => s.id === id) || SKINS_DB[0];
+    }
+
+    function renderWeaponSVG(skin, className = "w-full h-20") {
+      const uid = skin.id + '_' + (svgCounter++);
+      let shape = '';
+      if (skin.type === 'pistol') {
+        shape = `
+          <path d="M35,38 L125,38 L130,52 L88,52 L82,82 L58,82 L65,54 L35,54 Z" fill="url(#g_${uid})" stroke="#0f172a" stroke-width="2"/>
+          <rect x="42" y="34" width="78" height="7" rx="2" fill="${skin.c2}"/>
+          <circle cx="80" cy="57" r="4" fill="#0f172a"/>
+        `;
+      } else if (skin.type === 'sniper') {
+        shape = `
+          <path d="M12,52 L55,48 L145,48 L152,54 L110,58 L100,74 L86,74 L90,58 L52,62 L24,74 L12,70 Z" fill="url(#g_${uid})" stroke="#0f172a" stroke-width="2"/>
+          <rect x="145" y="49" width="42" height="4" rx="1" fill="#334155"/>
+          <rect x="65" y="35" width="48" height="9" rx="3" fill="${skin.c2}" stroke="#0f172a" stroke-width="1.5"/>
+          <rect x="74" y="44" width="6" height="5" fill="#1e293b"/>
+          <rect x="98" y="44" width="6" height="5" fill="#1e293b"/>
+        `;
+      } else if (skin.type === 'karambit') {
+        shape = `
+          <path d="M55,75 C42,60 48,32 82,24 C105,19 128,28 142,42 C118,36 92,38 78,56 C72,64 70,72 55,75 Z" fill="url(#g_${uid})" stroke="#0f172a" stroke-width="2"/>
+          <circle cx="52" cy="77" r="10" fill="none" stroke="${skin.c2}" stroke-width="5"/>
+        `;
+      } else if (skin.type === 'knife') {
+        shape = `
+          <path d="M35,62 L78,54 L158,36 L166,46 L82,66 L40,74 Z" fill="url(#g_${uid})" stroke="#0f172a" stroke-width="2"/>
+          <rect x="32" y="59" width="44" height="14" rx="4" transform="rotate(-11 32 59)" fill="${skin.c2}" stroke="#0f172a" stroke-width="1.5"/>
+        `;
+      } else if (skin.type === 'gloves') {
+        shape = `
+          <path d="M50,35 C50,25 62,25 62,35 L62,50 L66,30 C66,20 78,20 78,30 L78,50 L82,32 C82,22 94,22 94,32 L94,52 L98,38 C98,28 110,28 110,38 L110,68 C110,80 96,86 78,86 C60,86 46,78 46,64 L46,48 C46,40 50,38 50,35 Z" fill="url(#g_${uid})" stroke="#0f172a" stroke-width="2"/>
+          <path d="M54,66 L102,66" stroke="${skin.c2}" stroke-width="5" stroke-linecap="round"/>
+        `;
+      } else {
+        shape = `
+          <path d="M18,52 L55,46 L132,46 L138,54 L106,58 L112,80 L96,82 L88,60 L74,60 L68,76 L56,76 L60,60 L22,72 L16,66 Z" fill="url(#g_${uid})" stroke="#0f172a" stroke-width="2"/>
+          <rect x="132" y="48" width="44" height="4.5" rx="1.5" fill="#334155"/>
+          <path d="M68,46 L82,38 L104,38 L110,46 Z" fill="${skin.c2}"/>
+        `;
+      }
+
+      return `
+        <svg class="${className} drop-shadow-[0_6px_10px_rgba(0,0,0,0.6)] pointer-events-none" viewBox="0 0 200 100" fill="none">
+          <defs>
+            <linearGradient id="g_${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="${skin.c1}" />
+              <stop offset="100%" stop-color="${skin.c2}" />
+            </linearGradient>
+          </defs>
+          ${shape}
+        </svg>
+      `;
+    }
+
+    function formatDC(num) {
+      return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    }
+
+    /* ==========================================================================
+       3. APPLICATION STATE & LOCALSTORAGE
+       ========================================================================== */
+    const STORAGE_KEY = 'depai_depai_state_v3';
+
+    let state = {
+      balance: 5000,
+      inventory: [],
+      upgrade: {
+        selectedInvUids: [],
+        balanceBet: 0,
+        targetSkinId: 'm4a1_nitro',
+        side: 'top',
+        isSpinning: false,
+        currentRotation: 0
+      },
+      contractUids: [],
+      activeCaseId: null,
+      caseSpinning: false,
+      pendingWinItem: null
+    };
+
+    function createInvItem(skinId) {
+      return {
+        uid: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        skinId
+      };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          balance: state.balance,
+          inventory: state.inventory
+        }));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed.balance === 'number') state.balance = parsed.balance;
+          if (Array.isArray(parsed.inventory)) state.inventory = parsed.inventory;
+          return;
+        }
+      } catch (e) {}
+      state.balance = 5000;
+      state.inventory = [
+        createInvItem('glock_bunsen'),
+        createInvItem('usp_ticket'),
+        createInvItem('ak_safari')
+      ];
+      saveState();
+    }
+
+    function resetFullProgress() {
+      SoundFX.playClick();
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
+      state.upgrade.selectedInvUids = [];
+      state.upgrade.balanceBet = 0;
+      state.upgrade.targetSkinId = 'm4a1_nitro';
+      state.contractUids = [];
+      loadState();
+      updateAllUI();
+      showToast('Прогресс сброшен: баланс 5 000 DC и стартовые скины.', 'info');
+    }
+
+    /* ==========================================================================
+       4. NAVIGATION & NOTIFICATIONS
+       ========================================================================== */
+    function switchTab(tabName) {
+      if (state.upgrade.isSpinning || state.caseSpinning) return;
+      SoundFX.playClick();
+
+      ['upgrade', 'cases', 'contracts', 'inventory'].forEach(t => {
+        const el = document.getElementById('tab-' + t);
+        if (el) el.classList.toggle('hidden', t !== tabName);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        if (active) {
+          btn.classList.remove('text-slate-400', 'hover:text-white');
+          btn.classList.add('bg-amber-500/20', 'text-amber-300', 'border', 'border-amber-500/30');
+        } else {
+          btn.classList.remove('bg-amber-500/20', 'text-amber-300', 'border', 'border-amber-500/30');
+          btn.classList.add('text-slate-400', 'hover:text-white');
+        }
+      });
+
+      if (tabName === 'cases') closeCaseView();
+      updateAllUI();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        win: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        lose: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+        info: 'bg-[#1a1f30]/95 border-amber-500/40 text-amber-100'
+      };
+      const div = document.createElement('div');
+      div.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-sm font-semibold backdrop-blur-md transition-all transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      div.textContent = message;
+      container.appendChild(div);
+
+      requestAnimationFrame(() => {
+        div.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        div.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => div.remove(), 300);
+      }, 3200);
+    }
+
+    function claimFreeCoins() {
+      SoundFX.playWin();
+      state.balance += 2500;
+      saveState();
+      updateAllUI();
+      showToast('+2 500 DC начислено на ваш бесплатный баланс!', 'win');
+    }
+
+    /* ==========================================================================
+       5. LIVE DROP RIBBON SIMULATION
+       ========================================================================== */
+    const FAKE_NICKS = [
+      's1mple_fan', 'm0NESY_jr', 'DepaiKing', 'B1t_CS2', 'NikoTap',
+      'DonkPeek', 'KarriganIQ', 'ZywOo_AWP', 'SkinsHunter', 'LuckyShot',
+      'KebabMaster', 'MirageMid', 'Dust2Boss', 'InfernoB', 'VandalTap'
+    ];
+
+    function pushLiveDrop(nick, skin, source = 'Апгрейд') {
+      const feed = document.getElementById('live-drop-feed');
+      if (!feed) return;
+      const r = RARITIES[skin.rarity];
+      const card = document.createElement('div');
+      card.className = 'live-drop-item shrink-0 flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#141826] border border-white/10 border-l-2';
+      card.style.borderLeftColor = r.color;
+      card.innerHTML = `
+        <div class="w-8 h-5 flex items-center justify-center shrink-0">
+          ${renderWeaponSVG(skin, 'w-8 h-5')}
+        </div>
+        <div class="leading-tight">
+          <div class="text-[10px] font-bold text-slate-200 truncate max-w-[115px]">${skin.weapon} | ${skin.skin}</div>
+          <div class="text-[9px] text-slate-400 flex items-center gap-1">
+            <span class="text-slate-300 font-medium">${nick}</span>
+            <span>•</span>
+            <span style="color:${r.color}">${source}</span>
+          </div>
+        </div>
+      `;
+      feed.prepend(card);
+      if (feed.children.length > 12) {
+        feed.lastElementChild.remove();
+      }
+    }
+
+    function startLiveDropLoop() {
+      for (let i = 0; i < 8; i++) {
+        const nick = FAKE_NICKS[Math.floor(Math.random() * FAKE_NICKS.length)];
+        const skin = SKINS_DB[Math.floor(Math.random() * SKINS_DB.length)];
+        const src = Math.random() > 0.45 ? 'Апгрейд' : 'Кейс';
+        pushLiveDrop(nick, skin, src);
+      }
+      setInterval(() => {
+        const nick = FAKE_NICKS[Math.floor(Math.random() * FAKE_NICKS.length)];
+        const pool = SKINS_DB.slice(3);
+        const skin = pool[Math.floor(Math.random() * pool.length)];
+        const src = Math.random() > 0.45 ? 'Апгрейд' : 'Кейс';
+        pushLiveDrop(nick, skin, src);
+      }, 3600);
+    }
+
+    /* ==========================================================================
+       6. UPGRADER LOGIC & CRISP HiDPI CANVAS WHEEL
+       ========================================================================== */
+    function getUpgradeMetrics() {
+      let itemsSum = 0;
+      state.upgrade.selectedInvUids.forEach(uid => {
+        const invItem = state.inventory.find(i => i.uid === uid);
+        if (invItem) {
+          itemsSum += getSkinById(invItem.skinId).price;
+        }
+      });
+
+      if (state.upgrade.balanceBet > state.balance) {
+        state.upgrade.balanceBet = state.balance;
+      }
+
+      const totalBet = itemsSum + state.upgrade.balanceBet;
+      const targetSkin = state.upgrade.targetSkinId ? getSkinById(state.upgrade.targetSkinId) : null;
+      const targetPrice = targetSkin ? targetSkin.price : 0;
+
+      if (!targetSkin || totalBet <= 0 || targetPrice <= 0) {
+        return {
+          itemsSum,
+          totalBet,
+          targetSkin,
+          targetPrice,
+          chance: 0,
+          multiplier: 0,
+          valid: false
+        };
+      }
+
+      const rawChance = (totalBet / targetPrice) * 95;
+      const chance = Math.min(80, Math.max(1, Number(rawChance.toFixed(2))));
+      const multiplier = Number((targetPrice / totalBet).toFixed(2));
+      const valid = totalBet < targetPrice && rawChance >= 1;
+
+      return {
+        itemsSum,
+        totalBet,
+        targetSkin,
+        targetPrice,
+        chance,
+        multiplier,
+        valid
+      };
+    }
+
+    function drawUpgradeWheelCanvas(chancePct, pointerDeg, flashState = null) {
+      const canvas = document.getElementById('upgrade-wheel-canvas');
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssSize = 300;
+      const targetPx = Math.round(cssSize * dpr);
+
+      if (canvas.width !== targetPx || canvas.height !== targetPx) {
+        canvas.width = targetPx;
+        canvas.height = targetPx;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, cssSize, cssSize);
+
+      const cx = cssSize / 2;
+      const cy = cssSize / 2;
+      const ringRadius = 118;
+      const ringWidth = 28;
+
+      // 1. Subtle outer dashed ring
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringRadius + ringWidth * 0.72, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 6]);
+      ctx.stroke();
+      ctx.restore();
+
+      // 2. LOSE ZONE: Deep Black Ring (#080a0f) with clean borders (#242c42)
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringRadius, 0, Math.PI * 2);
+      ctx.strokeStyle = flashState === 'lose' ? '#450a0a' : '#080a0f';
+      ctx.lineWidth = ringWidth;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringRadius + ringWidth / 2, 0, Math.PI * 2);
+      ctx.strokeStyle = '#242c42';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringRadius - ringWidth / 2, 0, Math.PI * 2);
+      ctx.strokeStyle = '#242c42';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. WIN ZONE: Bright Neon Green (#16a34a -> #22c55e) with white boundary ticks
+      const sweepDeg = (Math.max(0, Math.min(100, chancePct)) / 100) * 360;
+      const startDeg = state.upgrade.side === 'top' ? 0 : 180;
+      const endDeg = startDeg + sweepDeg;
+
+      if (sweepDeg > 0.05) {
+        const startRad = (startDeg - 90) * (Math.PI / 180);
+        const endRad = (endDeg - 90) * (Math.PI / 180);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringRadius, startRad, endRad, false);
+        const grad = ctx.createLinearGradient(0, 0, cssSize, cssSize);
+        grad.addColorStop(0, '#22c55e');
+        grad.addColorStop(1, '#16a34a');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = ringWidth;
+        ctx.lineCap = 'butt';
+        ctx.shadowColor = flashState === 'win' ? 'rgba(34, 197, 94, 1)' : 'rgba(34, 197, 94, 0.72)';
+        ctx.shadowBlur = flashState === 'win' ? 24 : 15;
+        ctx.stroke();
+        ctx.restore();
+
+        // Crisp white boundary ticks at start & end of win zone
+        [startDeg, endDeg].forEach(deg => {
+          const rad = (deg - 90) * (Math.PI / 180);
+          const rIn = ringRadius - ringWidth / 2 - 2;
+          const rOut = ringRadius + ringWidth / 2 + 2;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(rad) * rIn, cy + Math.sin(rad) * rIn);
+          ctx.lineTo(cx + Math.cos(rad) * rOut, cy + Math.sin(rad) * rOut);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+          ctx.shadowBlur = 4;
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      // 4. Inner Dark Hub
+      const innerR = ringRadius - ringWidth / 2 - 5;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+      ctx.fillStyle = flashState === 'win'
+        ? '#092218'
+        : flashState === 'lose'
+          ? '#230d12'
+          : '#111521';
+      ctx.fill();
+      ctx.strokeStyle = flashState === 'win'
+        ? 'rgba(34, 197, 94, 0.75)'
+        : flashState === 'lose'
+          ? 'rgba(244, 63, 94, 0.75)'
+          : 'rgba(255, 255, 255, 0.1)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      // 5. Large Bright Gold/Amber Pointer Triangle
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((pointerDeg * Math.PI) / 180);
+
+      const tipY = -(ringRadius - ringWidth * 0.22);
+      const baseY = -(ringRadius + ringWidth * 0.76);
+      const halfW = 12;
+
+      ctx.beginPath();
+      ctx.moveTo(0, tipY);
+      ctx.lineTo(-halfW, baseY);
+      ctx.lineTo(0, baseY + 4);
+      ctx.lineTo(halfW, baseY);
+      ctx.closePath();
+
+      const ptrGrad = ctx.createLinearGradient(0, baseY, 0, tipY);
+      ptrGrad.addColorStop(0, '#fde047');
+      ptrGrad.addColorStop(0.5, '#f59e0b');
+      ptrGrad.addColorStop(1, '#ea580c');
+      ctx.fillStyle = ptrGrad;
+      ctx.shadowColor = 'rgba(245, 158, 11, 0.95)';
+      ctx.shadowBlur = 12;
+      ctx.fill();
+
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, tipY, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function renderUpgradeWheel(flashState = null) {
+      const m = getUpgradeMetrics();
+      const chanceEl = document.getElementById('upgrade-chance-text');
+      const multEl = document.getElementById('upgrade-mult-text');
+      const btn = document.getElementById('btn-upgrade');
+
+      chanceEl.textContent = m.chance.toFixed(2) + '%';
+      multEl.textContent = 'x' + m.multiplier.toFixed(2);
+
+      drawUpgradeWheelCanvas(m.chance, state.upgrade.currentRotation, flashState);
+
+      if (state.upgrade.isSpinning) {
+        btn.disabled = true;
+        btn.textContent = 'КРУТИМ СТРЕЛКУ...';
+      } else if (!m.targetSkin) {
+        btn.disabled = true;
+        btn.textContent = 'ВЫБЕРИТЕ ЖЕЛАЕМЫЙ СКИН';
+      } else if (m.totalBet <= 0) {
+        btn.disabled = true;
+        btn.textContent = 'СДЕЛАЙТЕ СТАВКУ';
+      } else if (m.totalBet >= m.targetPrice) {
+        btn.disabled = true;
+        btn.textContent = 'ЦЕЛЬ ДЕШЕВЛЕ СТАВКИ';
+      } else if ((m.totalBet / m.targetPrice) * 95 < 1) {
+        btn.disabled = true;
+        btn.textContent = 'ШАНС НИЖЕ 1%';
+      } else {
+        btn.disabled = false;
+        btn.textContent = `СДЕЛАТЬ СТАВКУ (${m.chance.toFixed(2)}%)`;
+      }
+    }
+
+    function flipWheelSide() {
+      if (state.upgrade.isSpinning) return;
+      SoundFX.playClick();
+      state.upgrade.side = state.upgrade.side === 'top' ? 'bottom' : 'top';
+      document.getElementById('wheel-side-label').textContent = state.upgrade.side === 'top' ? 'Верх' : 'Низ';
+      renderUpgradeWheel();
+    }
+
+    function onBalanceSliderChange(val) {
+      if (state.upgrade.isSpinning) return;
+      state.upgrade.balanceBet = Math.min(state.balance, Math.max(0, parseInt(val, 10) || 0));
+      renderUpgradeUI();
+    }
+
+    function setBalancePercent(pct) {
+      if (state.upgrade.isSpinning) return;
+      SoundFX.playClick();
+      state.upgrade.balanceBet = Math.floor(state.balance * pct);
+      renderUpgradeUI();
+    }
+
+    function autoMatchBalance() {
+      if (state.upgrade.isSpinning) return;
+      SoundFX.playClick();
+      const target = state.upgrade.targetSkinId ? getSkinById(state.upgrade.targetSkinId) : null;
+      if (!target) {
+        showToast('Сначала выберите желаемый скин!', 'info');
+        return;
+      }
+      let itemsSum = 0;
+      state.upgrade.selectedInvUids.forEach(uid => {
+        const inv = state.inventory.find(i => i.uid === uid);
+        if (inv) itemsSum += getSkinById(inv.skinId).price;
+      });
+      const neededTotal = Math.round(target.price * (50 / 95));
+      const neededBal = Math.max(0, neededTotal - itemsSum);
+      state.upgrade.balanceBet = Math.min(state.balance, neededBal);
+      renderUpgradeUI();
+    }
+
+    function toggleUpgradeInvItem(uid) {
+      if (state.upgrade.isSpinning) return;
+      SoundFX.playClick();
+      const idx = state.upgrade.selectedInvUids.indexOf(uid);
+      if (idx >= 0) {
+        state.upgrade.selectedInvUids.splice(idx, 1);
+      } else {
+        if (state.upgrade.selectedInvUids.length >= 6) {
+          showToast('Максимум 6 предметов за один апгрейд!', 'info');
+          return;
+        }
+        state.upgrade.selectedInvUids.push(uid);
+      }
+      renderUpgradeUI();
+    }
+
+    function selectTargetSkin(skinId) {
+      if (state.upgrade.isSpinning) return;
+      SoundFX.playClick();
+      state.upgrade.targetSkinId = skinId;
+      renderUpgradeUI();
+    }
+
+    function pickTargetByMultiplier(mult) {
+      if (state.upgrade.isSpinning) return;
+      SoundFX.playClick();
+      const m = getUpgradeMetrics();
+      const baseBet = m.totalBet > 0 ? m.totalBet : Math.max(100, Math.min(state.balance, 500));
+      if (m.totalBet === 0 && state.balance > 0) {
+        state.upgrade.balanceBet = baseBet;
+      }
+      const desiredPrice = baseBet * mult;
+      let best = SKINS_DB[0];
+      let minDiff = Infinity;
+      SKINS_DB.forEach(s => {
+        const diff = Math.abs(s.price - desiredPrice);
+        if (diff < minDiff) {
+          minDiff = diff;
+          best = s;
+        }
+      });
+      state.upgrade.targetSkinId = best.id;
+      renderUpgradeUI();
+    }
+
+    function clearUpgradeLeft() {
+      if (state.upgrade.isSpinning) return;
+      SoundFX.playClick();
+      state.upgrade.selectedInvUids = [];
+      state.upgrade.balanceBet = 0;
+      renderUpgradeUI();
+    }
+
+    function clearUpgradeRight() {
+      if (state.upgrade.isSpinning) return;
+      SoundFX.playClick();
+      state.upgrade.targetSkinId = null;
+      renderUpgradeUI();
+    }
+
+    function startUpgrade() {
+      const m = getUpgradeMetrics();
+      if (!m.valid || state.upgrade.isSpinning) return;
+
+      SoundFX.init();
+      state.upgrade.isSpinning = true;
+
+      const betBalance = state.upgrade.balanceBet;
+      const betUids = [...state.upgrade.selectedInvUids];
+      state.balance -= betBalance;
+      state.inventory = state.inventory.filter(item => !betUids.includes(item.uid));
+      state.upgrade.selectedInvUids = [];
+      state.upgrade.balanceBet = 0;
+      saveState();
+      updateHeaderBalance();
+      renderUpgradeWheel();
+
+      const roll = Math.random() * 100;
+      const isWin = roll < m.chance;
+
+      const sweepDeg = (m.chance / 100) * 360;
+      const startDeg = state.upgrade.side === 'top' ? 0 : 180;
+      const endDeg = startDeg + sweepDeg;
+
+      let targetAngle = 0;
+      const padding = Math.min(2.2, sweepDeg * 0.14);
+      if (isWin) {
+        targetAngle = startDeg + padding + Math.random() * Math.max(0.5, sweepDeg - padding * 2);
+      } else {
+        const loseSpan = 360 - sweepDeg;
+        const offset = padding + Math.random() * Math.max(1, loseSpan - padding * 2);
+        targetAngle = (endDeg + offset) % 360;
+      }
+
+      const fast = document.getElementById('fast-upgrade-checkbox').checked;
+      const duration = fast ? 650 : 3800;
+      const extraSpins = fast ? 2 : 6;
+
+      const currentMod = ((state.upgrade.currentRotation % 360) + 360) % 360;
+      let delta = targetAngle - currentMod;
+      if (delta < 0) delta += 360;
+      const finalRotation = state.upgrade.currentRotation + extraSpins * 360 + delta;
+
+      const wheelWrapper = document.getElementById('wheel-wrapper');
+      wheelWrapper.classList.remove('win-flash', 'lose-flash');
+      const frozenChance = m.chance;
+
+      let lastTickStep = 0;
+      const startTime = performance.now();
+      const startRot = state.upgrade.currentRotation;
+
+      function easeOutCubic(t) {
+        return 1 - Math.pow(1 - t, 3.4);
+      }
+
+      function animateFrame(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / duration);
+        const eased = easeOutCubic(progress);
+        const currentRot = startRot + (finalRotation - startRot) * eased;
+
+        drawUpgradeWheelCanvas(frozenChance, currentRot, null);
+
+        const tickStep = Math.floor(currentRot / 24);
+        if (tickStep !== lastTickStep) {
+          lastTickStep = tickStep;
+          SoundFX.playTick(420 + (1 - progress) * 280);
+        }
+
+        if (progress < 1) {
+          requestAnimationFrame(animateFrame);
+        } else {
+          state.upgrade.currentRotation = finalRotation;
+          state.upgrade.isSpinning = false;
+          finishUpgrade(isWin, m.targetSkin, frozenChance);
+        }
+      }
+
+      requestAnimationFrame(animateFrame);
+    }
+
+    function finishUpgrade(isWin, targetSkin, frozenChance) {
+      const wheelWrapper = document.getElementById('wheel-wrapper');
+      const badge = document.getElementById('upgrade-status-badge');
+
+      if (isWin) {
+        SoundFX.playWin();
+        wheelWrapper.classList.add('win-flash');
+        badge.textContent = 'ЗАЛЕТЕЛО!';
+        badge.className = 'text-[11px] font-extrabold uppercase tracking-widest text-emerald-400 mb-0.5';
+        drawUpgradeWheelCanvas(frozenChance, state.upgrade.currentRotation, 'win');
+
+        state.inventory.unshift(createInvItem(targetSkin.id));
+        saveState();
+        pushLiveDrop('Вы', targetSkin, 'Апгрейд');
+        showToast(`Победа! Вы скрафтили ${targetSkin.weapon} | ${targetSkin.skin} (${formatDC(targetSkin.price)} DC)`, 'win');
+      } else {
+        SoundFX.playLose();
+        wheelWrapper.classList.add('lose-flash');
+        badge.textContent = 'НЕ ПОВЕЗЛО';
+        badge.className = 'text-[11px] font-extrabold uppercase tracking-widest text-rose-400 mb-0.5';
+        drawUpgradeWheelCanvas(frozenChance, state.upgrade.currentRotation, 'lose');
+        showToast('Апгрейд не зашел! Попробуйте еще раз.', 'lose');
+      }
+
+      setTimeout(() => {
+        badge.textContent = 'ШАНС АПГРЕЙДА';
+        badge.className = 'text-[11px] font-extrabold uppercase tracking-widest text-slate-400 mb-0.5';
+        wheelWrapper.classList.remove('win-flash', 'lose-flash');
+        updateAllUI();
+      }, 2200);
+    }
+
+    function renderUpgradeUI() {
+      const m = getUpgradeMetrics();
+
+      const slider = document.getElementById('balance-bet-slider');
+      slider.max = state.balance;
+      slider.value = state.upgrade.balanceBet;
+      document.getElementById('balance-bet-display').textContent = formatDC(state.upgrade.balanceBet);
+      document.getElementById('total-bet-value').textContent = formatDC(m.totalBet);
+
+      const leftSlot = document.getElementById('upgrade-left-slot');
+      if (state.upgrade.selectedInvUids.length === 0 && state.upgrade.balanceBet === 0) {
+        leftSlot.innerHTML = `
+          <div class="w-11 h-11 rounded-full bg-white/5 flex items-center justify-center mb-2 text-slate-500">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          </div>
+          <p class="text-sm font-semibold text-slate-300">Выберите скины из инвентаря ниже</p>
+          <p class="text-xs text-slate-500 mt-0.5">Или добавьте монеты ползунком с баланса</p>
+        `;
+      } else if (state.upgrade.selectedInvUids.length === 0 && state.upgrade.balanceBet > 0) {
+        leftSlot.innerHTML = `
+          <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mb-2 text-amber-400 font-black text-lg">
+            DC
+          </div>
+          <p class="text-base font-extrabold text-amber-400 font-mono-num">${formatDC(state.upgrade.balanceBet)} DC</p>
+          <p class="text-xs text-slate-400 mt-0.5">Ставка с вашего бесплатного баланса</p>
+        `;
+      } else {
+        const cardsHtml = state.upgrade.selectedInvUids.map(uid => {
+          const item = state.inventory.find(i => i.uid === uid);
+          if (!item) return '';
+          const s = getSkinById(item.skinId);
+          const r = RARITIES[s.rarity];
+          return `
+            <div onclick="toggleUpgradeInvItem('${uid}')" class="skin-card ${r.cls} rounded-xl p-2 text-left">
+              ${renderWeaponSVG(s, 'w-full h-11')}
+              <div class="text-[11px] font-bold text-white truncate mt-1">${s.weapon}</div>
+              <div class="text-[10px] text-slate-400 truncate">${s.skin}</div>
+              <div class="text-[11px] font-mono-num font-bold text-amber-400 mt-0.5">${formatDC(s.price)} DC</div>
+            </div>
+          `;
+        }).join('');
+        leftSlot.innerHTML = `<div class="w-full grid grid-cols-3 gap-2">${cardsHtml}</div>`;
+      }
+
+      const rightSlot = document.getElementById('upgrade-right-slot');
+      document.getElementById('target-skin-value').textContent = formatDC(m.targetPrice);
+
+      if (!m.targetSkin) {
+        rightSlot.innerHTML = `
+          <div class="w-11 h-11 rounded-full bg-white/5 flex items-center justify-center mb-2 text-slate-500">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
+          </div>
+          <p class="text-sm font-semibold text-slate-300">Выберите желаемый скин из каталога</p>
+          <p class="text-xs text-slate-500 mt-0.5">Чем дороже скин относительно ставки, тем ниже шанс</p>
+        `;
+      } else {
+        const r = RARITIES[m.targetSkin.rarity];
+        rightSlot.innerHTML = `
+          <div class="w-full flex flex-col items-center">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider mb-1" style="background:${r.color}22; color:${r.color}">${r.name}</span>
+            ${renderWeaponSVG(m.targetSkin, 'w-44 h-20')}
+            <div class="text-sm font-extrabold text-white mt-1 truncate max-w-full">${m.targetSkin.weapon} | ${m.targetSkin.skin}</div>
+            <div class="text-base font-mono-num font-black text-emerald-400 mt-0.5">${formatDC(m.targetSkin.price)} DC</div>
+          </div>
+        `;
+      }
+
+      const invGrid = document.getElementById('upgrade-inv-grid');
+      document.getElementById('up-inv-badge').textContent = state.inventory.length;
+      if (state.inventory.length === 0) {
+        invGrid.innerHTML = `
+          <div class="col-span-full py-12 text-center text-slate-500 text-xs">
+            Инвентарь пуст. Откройте бесплатный кейс или поставьте баланс!
+          </div>
+        `;
+      } else {
+        invGrid.innerHTML = state.inventory.map(item => {
+          const s = getSkinById(item.skinId);
+          const r = RARITIES[s.rarity];
+          const isSel = state.upgrade.selectedInvUids.includes(item.uid);
+          return `
+            <div onclick="toggleUpgradeInvItem('${item.uid}')" class="skin-card ${r.cls} ${isSel ? 'selected' : ''} rounded-xl p-2.5 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-[10px]">
+                <span class="font-bold truncate" style="color:${r.color}">${r.name}</span>
+                ${isSel ? '<span class="px-1.5 rounded bg-emerald-500 text-slate-950 font-black">✓</span>' : ''}
+              </div>
+              ${renderWeaponSVG(s, 'w-full h-14 my-1')}
+              <div>
+                <div class="text-xs font-bold text-white truncate">${s.weapon}</div>
+                <div class="text-[11px] text-slate-400 truncate">${s.skin}</div>
+                <div class="flex items-center justify-between mt-1.5 pt-1 border-t border-white/5">
+                  <span class="text-xs font-mono-num font-extrabold text-amber-400">${formatDC(s.price)} DC</span>
+                  <button type="button" onclick="event.stopPropagation(); sellSingleItem('${item.uid}')" class="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-[10px] font-bold transition-colors">
+                    Продать
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderTargetCatalog();
+      renderUpgradeWheel();
+    }
+
+    function renderTargetCatalog() {
+      const search = (document.getElementById('target-search').value || '').toLowerCase().trim();
+      const sort = document.getElementById('target-sort').value;
+
+      let list = SKINS_DB.filter(s =>
+        (s.weapon + ' ' + s.skin).toLowerCase().includes(search)
+      );
+      list.sort((a, b) => sort === 'asc' ? a.price - b.price : b.price - a.price);
+
+      const grid = document.getElementById('upgrade-catalog-grid');
+      grid.innerHTML = list.map(s => {
+        const r = RARITIES[s.rarity];
+        const isSel = state.upgrade.targetSkinId === s.id;
+        return `
+          <div onclick="selectTargetSkin('${s.id}')" class="skin-card ${r.cls} ${isSel ? 'selected' : ''} rounded-xl p-2.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="font-bold truncate" style="color:${r.color}">${r.name}</span>
+              ${isSel ? '<span class="px-1.5 rounded bg-amber-400 text-slate-950 font-black">ЦЕЛЬ</span>' : ''}
+            </div>
+            ${renderWeaponSVG(s, 'w-full h-14 my-1')}
+            <div>
+              <div class="text-xs font-bold text-white truncate">${s.weapon}</div>
+              <div class="text-[11px] text-slate-400 truncate">${s.skin}</div>
+              <div class="text-xs font-mono-num font-extrabold text-emerald-400 mt-1">${formatDC(s.price)} DC</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ==========================================================================
+       7. CASES & ROULETTE SYSTEM
+       ========================================================================== */
+    function renderCasesGrid() {
+      const grid = document.getElementById('cases-grid');
+      grid.innerHTML = CASES_DB.map(c => {
+        const previewSkin = getSkinById(c.items[c.items.length - 1].skinId);
+        return `
+          <div onclick="openCaseView('${c.id}')" class="group bg-[#151824] hover:bg-[#1b2030] border border-white/10 hover:border-amber-500/40 rounded-2xl p-4 cursor-pointer transition-all flex flex-col justify-between relative overflow-hidden">
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-gradient-to-r ${c.accent} text-white shadow">
+                ${c.badge}
+              </span>
+              <span class="text-xs text-slate-400 font-semibold">${c.items.length} скинов</span>
+            </div>
+
+            <div class="my-3 relative flex items-center justify-center h-32 rounded-xl bg-[#0e111a] border border-white/5 group-hover:scale-[1.03] transition-transform">
+              <div class="absolute inset-0 bg-gradient-to-t ${c.accent} opacity-15 rounded-xl pointer-events-none"></div>
+              ${renderWeaponSVG(previewSkin, 'w-44 h-24')}
+            </div>
+
+            <div>
+              <h3 class="font-extrabold text-base text-white group-hover:text-amber-300 transition-colors">${c.name}</h3>
+              <div class="mt-2 flex items-center justify-between">
+                <span class="font-mono-num font-black text-base ${c.price === 0 ? 'text-emerald-400' : 'text-amber-400'}">
+                  ${c.price === 0 ? 'БЕСПЛАТНО' : formatDC(c.price) + ' DC'}
+                </span>
+                <span class="px-3.5 py-2 rounded-lg bg-white/10 group-hover:bg-amber-500 group-hover:text-slate-950 text-xs font-bold transition-colors">
+                  Открыть
+                </span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openCaseView(caseId) {
+      SoundFX.playClick();
+      const c = CASES_DB.find(x => x.id === caseId);
+      if (!c) return;
+      state.activeCaseId = caseId;
+
+      document.getElementById('cases-list-view').classList.add('hidden');
+      document.getElementById('case-open-view').classList.remove('hidden');
+
+      document.getElementById('active-case-title').textContent = c.name;
+      document.getElementById('active-case-price-label').textContent = c.price === 0 ? 'БЕСПЛАТНО (0 DC)' : `Цена открытия: ${formatDC(c.price)} DC`;
+
+      const spinBtn = document.getElementById('btn-spin-case');
+      spinBtn.textContent = c.price === 0 ? 'Открыть бесплатно' : `Открыть за ${formatDC(c.price)} DC`;
+
+      const totalWeight = c.items.reduce((sum, it) => sum + it.weight, 0);
+      const contentsEl = document.getElementById('active-case-contents');
+      contentsEl.innerHTML = c.items.map(it => {
+        const s = getSkinById(it.skinId);
+        const r = RARITIES[s.rarity];
+        const pct = ((it.weight / totalWeight) * 100).toFixed(1);
+        return `
+          <div class="skin-card ${r.cls} rounded-xl p-2.5 flex flex-col justify-between">
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="font-bold truncate" style="color:${r.color}">${r.name}</span>
+              <span class="font-mono-num text-slate-400">${pct}%</span>
+            </div>
+            ${renderWeaponSVG(s, 'w-full h-14 my-1')}
+            <div>
+              <div class="text-xs font-bold text-white truncate">${s.weapon}</div>
+              <div class="text-[11px] text-slate-400 truncate">${s.skin}</div>
+              <div class="text-xs font-mono-num font-extrabold text-amber-400 mt-1">${formatDC(s.price)} DC</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      populateInitialRouletteTrack(c);
+    }
+
+    function closeCaseView() {
+      if (state.caseSpinning) return;
+      state.activeCaseId = null;
+      document.getElementById('case-open-view').classList.add('hidden');
+      document.getElementById('cases-list-view').classList.remove('hidden');
+    }
+
+    function pickWeightedSkin(caseObj) {
+      const totalWeight = caseObj.items.reduce((sum, it) => sum + it.weight, 0);
+      let r = Math.random() * totalWeight;
+      for (const it of caseObj.items) {
+        if (r < it.weight) return getSkinById(it.skinId);
+        r -= it.weight;
+      }
+      return getSkinById(caseObj.items[0].skinId);
+    }
+
+    function populateInitialRouletteTrack(caseObj) {
+      const track = document.getElementById('case-roulette-track');
+      track.style.transition = 'none';
+      track.style.transform = 'translateX(0px)';
+      const cards = [];
+      for (let i = 0; i < 20; i++) {
+        const s = pickWeightedSkin(caseObj);
+        const r = RARITIES[s.rarity];
+        cards.push(`
+          <div class="skin-card ${r.cls} shrink-0 w-36 h-36 rounded-xl p-2.5 flex flex-col items-center justify-between">
+            <span class="text-[9px] font-bold uppercase" style="color:${r.color}">${r.name}</span>
+            ${renderWeaponSVG(s, 'w-32 h-16')}
+            <div class="text-center w-full">
+              <div class="text-[11px] font-bold text-white truncate">${s.weapon}</div>
+              <div class="text-[10px] text-slate-400 truncate">${s.skin}</div>
+            </div>
+          </div>
+        `);
+      }
+      track.innerHTML = cards.join('');
+    }
+
+    function spinActiveCase(fast = false) {
+      if (state.caseSpinning || !state.activeCaseId) return;
+      const c = CASES_DB.find(x => x.id === state.activeCaseId);
+      if (!c) return;
+
+      if (state.balance < c.price) {
+        showToast('Недостаточно DC! Нажмите зеленую кнопку +2 500 DC в шапке.', 'lose');
+        return;
+      }
+
+      SoundFX.init();
+      state.balance -= c.price;
+      saveState();
+      updateHeaderBalance();
+
+      state.caseSpinning = true;
+      document.getElementById('btn-spin-case').disabled = true;
+      document.getElementById('btn-fast-case').disabled = true;
+
+      const winSkin = pickWeightedSkin(c);
+      const totalCards = 48;
+      const winIndex = 38;
+      const cardWidth = 144;
+      const gap = 12;
+      const step = cardWidth + gap;
+
+      const track = document.getElementById('case-roulette-track');
+      track.style.transition = 'none';
+      track.style.transform = 'translateX(0px)';
+
+      const htmlCards = [];
+      for (let i = 0; i < totalCards; i++) {
+        const s = i === winIndex ? winSkin : pickWeightedSkin(c);
+        const r = RARITIES[s.rarity];
+        htmlCards.push(`
+          <div class="skin-card ${r.cls} shrink-0 w-36 h-36 rounded-xl p-2.5 flex flex-col items-center justify-between">
+            <span class="text-[9px] font-bold uppercase" style="color:${r.color}">${r.name}</span>
+            ${renderWeaponSVG(s, 'w-32 h-16')}
+            <div class="text-center w-full">
+              <div class="text-[11px] font-bold text-white truncate">${s.weapon}</div>
+              <div class="text-[10px] text-slate-400 truncate">${s.skin}</div>
+            </div>
+          </div>
+        `);
+      }
+      track.innerHTML = htmlCards.join('');
+
+      const viewportWidth = track.parentElement.clientWidth;
+      const jitter = (Math.random() - 0.5) * 80;
+      const targetOffset = 16 + winIndex * step + cardWidth / 2 - viewportWidth / 2 + jitter;
+
+      const duration = fast ? 650 : 4200;
+      const startTime = performance.now();
+      let lastTickIndex = -1;
+
+      function easeOutQuint(t) {
+        return 1 - Math.pow(1 - t, 4.2);
+      }
+
+      function animateRoulette(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / duration);
+        const eased = easeOutQuint(progress);
+        const currentX = targetOffset * eased;
+
+        track.style.transform = `translateX(-${currentX}px)`;
+
+        const currentIndex = Math.floor((currentX + viewportWidth / 2) / step);
+        if (currentIndex !== lastTickIndex) {
+          lastTickIndex = currentIndex;
+          SoundFX.playTick(540);
+        }
+
+        if (progress < 1) {
+          requestAnimationFrame(animateRoulette);
+        } else {
+          state.caseSpinning = false;
+          document.getElementById('btn-spin-case').disabled = false;
+          document.getElementById('btn-fast-case').disabled = false;
+          openWinModal(winSkin, c.name);
+        }
+      }
+
+      requestAnimationFrame(animateRoulette);
+    }
+
+    function openWinModal(skin, sourceName) {
+      SoundFX.playWin();
+      const invItem = createInvItem(skin.id);
+      state.inventory.unshift(invItem);
+      state.pendingWinItem = invItem;
+      saveState();
+      updateAllUI();
+      pushLiveDrop('Вы', skin, sourceName);
+
+      const r = RARITIES[skin.rarity];
+      document.getElementById('win-modal-name').textContent = `${skin.weapon} | ${skin.skin}`;
+      const rEl = document.getElementById('win-modal-rarity');
+      rEl.textContent = r.name;
+      rEl.style.color = r.color;
+      document.getElementById('win-modal-art').innerHTML = renderWeaponSVG(skin, 'w-44 h-24');
+      document.getElementById('win-modal-price').textContent = formatDC(skin.price);
+
+      const modal = document.getElementById('win-modal');
+      modal.classList.add('active');
+    }
+
+    function closeWinModal(action) {
+      const modal = document.getElementById('win-modal');
+      modal.classList.remove('active');
+
+      const pending = state.pendingWinItem;
+      state.pendingWinItem = null;
+      if (!pending) return;
+
+      const skin = getSkinById(pending.skinId);
+
+      if (action === 'sell') {
+        SoundFX.playClick();
+        state.inventory = state.inventory.filter(i => i.uid !== pending.uid);
+        state.balance += skin.price;
+        saveState();
+        updateAllUI();
+        showToast(`Продано: +${formatDC(skin.price)} DC`, 'win');
+      } else if (action === 'upgrade') {
+        SoundFX.playClick();
+        state.upgrade.selectedInvUids = [pending.uid];
+        state.upgrade.balanceBet = 0;
+        let target = SKINS_DB[SKINS_DB.length - 1];
+        for (const s of SKINS_DB) {
+          if (s.price >= skin.price * 1.8) {
+            target = s;
+            break;
+          }
+        }
+        state.upgrade.targetSkinId = target.id;
+        switchTab('upgrade');
+      }
+    }
+
+    /* ==========================================================================
+       8. CONTRACTS SYSTEM
+       ========================================================================== */
+    function toggleContractItem(uid) {
+      SoundFX.playClick();
+      const idx = state.contractUids.indexOf(uid);
+      if (idx >= 0) {
+        state.contractUids.splice(idx, 1);
+      } else {
+        if (state.contractUids.length >= 10) {
+          showToast('В контракт помещается максимум 10 скинов!', 'info');
+          return;
+        }
+        state.contractUids.push(uid);
+      }
+      renderContractsUI();
+    }
+
+    function executeContract() {
+      if (state.contractUids.length < 3) return;
+      let sum = 0;
+      state.contractUids.forEach(uid => {
+        const item = state.inventory.find(i => i.uid === uid);
+        if (item) sum += getSkinById(item.skinId).price;
+      });
+
+      state.inventory = state.inventory.filter(i => !state.contractUids.includes(i.uid));
+      state.contractUids = [];
+
+      const mult = 0.5 + Math.pow(Math.random(), 1.35) * 2.0;
+      const targetVal = sum * mult;
+
+      let chosen = SKINS_DB[0];
+      let minDiff = Infinity;
+      SKINS_DB.forEach(s => {
+        const diff = Math.abs(s.price - targetVal);
+        if (diff < minDiff) {
+          minDiff = diff;
+          chosen = s;
+        }
+      });
+
+      openWinModal(chosen, 'Контракт');
+      renderContractsUI();
+    }
+
+    function renderContractsUI() {
+      state.contractUids = state.contractUids.filter(uid => state.inventory.some(i => i.uid === uid));
+
+      let sum = 0;
+      state.contractUids.forEach(uid => {
+        const item = state.inventory.find(i => i.uid === uid);
+        if (item) sum += getSkinById(item.skinId).price;
+      });
+
+      document.getElementById('contract-count').textContent = `${state.contractUids.length} / 10`;
+      document.getElementById('contract-sum').textContent = formatDC(sum);
+      document.getElementById('btn-sign-contract').disabled = state.contractUids.length < 3;
+
+      const slotsEl = document.getElementById('contract-slots-grid');
+      const slotsHtml = [];
+      for (let i = 0; i < 10; i++) {
+        const uid = state.contractUids[i];
+        if (uid) {
+          const item = state.inventory.find(x => x.uid === uid);
+          const s = getSkinById(item.skinId);
+          const r = RARITIES[s.rarity];
+          slotsHtml.push(`
+            <div onclick="toggleContractItem('${uid}')" class="skin-card ${r.cls} rounded-xl p-2 flex flex-col items-center justify-between h-28">
+              ${renderWeaponSVG(s, 'w-full h-12')}
+              <div class="text-[11px] font-bold text-white truncate w-full text-center">${s.weapon}</div>
+              <div class="text-[10px] font-mono-num text-amber-400 font-bold">${formatDC(s.price)} DC</div>
+            </div>
+          `);
+        } else {
+          slotsHtml.push(`
+            <div class="rounded-xl bg-[#0e111a] border border-dashed border-white/10 h-28 flex flex-col items-center justify-center text-slate-600 text-xs font-bold">
+              <span>Слот #${i + 1}</span>
+            </div>
+          `);
+        }
+      }
+      slotsEl.innerHTML = slotsHtml.join('');
+
+      const invEl = document.getElementById('contract-inv-grid');
+      if (state.inventory.length === 0) {
+        invEl.innerHTML = `<div class="col-span-full py-8 text-center text-slate-500 text-sm">Инвентарь пуст. Выбейте скины в кейсах!</div>`;
+      } else {
+        invEl.innerHTML = state.inventory.map(item => {
+          const s = getSkinById(item.skinId);
+          const r = RARITIES[s.rarity];
+          const inContract = state.contractUids.includes(item.uid);
+          return `
+            <div onclick="toggleContractItem('${item.uid}')" class="skin-card ${r.cls} ${inContract ? 'selected' : ''} rounded-xl p-2.5 flex flex-col justify-between">
+              <div class="flex items-center justify-between text-[10px]">
+                <span style="color:${r.color}" class="font-bold truncate">${r.name}</span>
+                ${inContract ? '<span class="px-1.5 rounded bg-purple-500 text-white font-bold">✓</span>' : ''}
+              </div>
+              ${renderWeaponSVG(s, 'w-full h-12 my-1')}
+              <div class="text-xs font-bold text-white truncate">${s.weapon}</div>
+              <div class="text-[11px] text-slate-400 truncate">${s.skin}</div>
+              <div class="text-xs font-mono-num font-bold text-amber-400 mt-0.5">${formatDC(s.price)} DC</div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    /* ==========================================================================
+       9. FULL INVENTORY VIEW
+       ========================================================================== */
+    function sellSingleItem(uid) {
+      const idx = state.inventory.findIndex(i => i.uid === uid);
+      if (idx === -1) return;
+      SoundFX.playClick();
+      const s = getSkinById(state.inventory[idx].skinId);
+      state.inventory.splice(idx, 1);
+      state.balance += s.price;
+      saveState();
+      updateAllUI();
+      showToast(`Продано ${s.weapon} | ${s.skin} за +${formatDC(s.price)} DC`, 'win');
+    }
+
+    function sellAllInventory() {
+      if (state.inventory.length === 0) return;
+      SoundFX.playWin();
+      let total = 0;
+      state.inventory.forEach(i => {
+        total += getSkinById(i.skinId).price;
+      });
+      state.inventory = [];
+      state.upgrade.selectedInvUids = [];
+      state.contractUids = [];
+      state.balance += total;
+      saveState();
+      updateAllUI();
+      showToast(`Весь инвентарь продан за +${formatDC(total)} DC!`, 'win');
+    }
+
+    function sendItemToUpgrade(uid) {
+      SoundFX.playClick();
+      state.upgrade.selectedInvUids = [uid];
+      state.upgrade.balanceBet = 0;
+      switchTab('upgrade');
+    }
+
+    function renderFullInventory() {
+      const grid = document.getElementById('full-inventory-grid');
+      let totalVal = 0;
+      state.inventory.forEach(i => totalVal += getSkinById(i.skinId).price);
+
+      document.getElementById('inv-total-items').textContent = state.inventory.length;
+      document.getElementById('inv-total-value').textContent = formatDC(totalVal) + ' DC';
+
+      if (state.inventory.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-16 text-center">
+            <p class="text-slate-400 font-semibold mb-3">В вашем инвентаре пока нет скинов</p>
+            <button type="button" onclick="switchTab('cases')" class="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-sm">
+              Открыть кейсы
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = state.inventory.map(item => {
+        const s = getSkinById(item.skinId);
+        const r = RARITIES[s.rarity];
+        return `
+          <div class="skin-card ${r.cls} rounded-xl p-3 flex flex-col justify-between">
+            <div>
+              <span class="text-[10px] font-bold uppercase" style="color:${r.color}">${r.name}</span>
+              ${renderWeaponSVG(s, 'w-full h-16 my-1.5')}
+              <div class="text-xs font-extrabold text-white truncate">${s.weapon}</div>
+              <div class="text-[11px] text-slate-400 truncate">${s.skin}</div>
+              <div class="text-sm font-mono-num font-black text-amber-400 mt-1">${formatDC(s.price)} DC</div>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 mt-3 pt-2 border-t border-white/10">
+              <button type="button" onclick="sendItemToUpgrade('${item.uid}')" class="py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 text-[11px] font-bold transition-colors">
+                Апгрейд
+              </button>
+              <button type="button" onclick="sellSingleItem('${item.uid}')" class="py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-[11px] font-bold transition-colors">
+                Продать
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ==========================================================================
+       10. GLOBAL UI SYNC & BOOTSTRAP
+       ========================================================================== */
+    function updateHeaderBalance() {
+      document.getElementById('user-balance').textContent = formatDC(state.balance);
+      document.getElementById('nav-inv-count').textContent = state.inventory.length;
+    }
+
+    function updateAllUI() {
+      state.upgrade.selectedInvUids = state.upgrade.selectedInvUids.filter(uid =>
+        state.inventory.some(i => i.uid === uid)
+      );
+      updateHeaderBalance();
+      renderUpgradeUI();
+      renderCasesGrid();
+      renderContractsUI();
+      renderFullInventory();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      startLiveDropLoop();
+      updateAllUI();
+    });
+
+    window.addEventListener('resize', () => {
+      if (!state.upgrade.isSpinning) {
+        renderUpgradeWheel();
+      }
+    });
+  </script>
+</body>
+</html>
